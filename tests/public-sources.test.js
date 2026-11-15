@@ -56,3 +56,21 @@ test('Curso selects the newest table and never refreshes an old table using an a
  assert.throws(()=>latestAlbum(cursoPost(10,'2026-10-01T05:00:00Z')+cursoPost(11,'2026-10-04T09:00:00Z',1),now),/stale/);
  assert.throws(()=>latestAlbum(cursoPost(10,'2026-10-04T05:00:00Z',8)+cursoPost(11,'2026-10-04T09:00:00Z',1),now),/layout/);
 });
+
+const {tableRows}=require('../scripts/collect-rates.cjs');
+test('Curso detects variable-height rows after wrapped labels',()=>{
+ const width=400,height=430,channels=3,pixels=Buffer.alloc(width*height*channels,80);
+ const bands=[{top:244,height:50},{top:302,height:32},{top:342,height:32}];
+ for(const band of bands)for(let y=band.top;y<band.top+band.height;y++)for(let x=10;x<390;x++)for(let c=0;c<channels;c++)pixels[(y*width+x)*channels+c]=255;
+ assert.deepEqual(tableRows(pixels,width,height,channels),bands);
+});
+test('Visa tolerates delayed collection with warning but keeps quote-date and download limits',()=>{
+ const now=Date.parse('2026-11-15T12:00:00Z');
+ const quote={source:'visa',from:'USD',to:'JPY',rate:150,available:true,fetchedAt:'2026-11-15T02:00:00Z',sourceDate:'2026-11-14'};
+ const feed={schemaVersion:1,quotes:[quote]};
+ assert.equal(lookup(feed,'visa','USD','JPY',now).quote,quote);
+ assert.match(lookup(feed,'visa','USD','JPY',now).warning,/задерживается/);
+ quote.fetchedAt='2026-11-14T11:00:00Z';assert.ok(lookup(feed,'visa','USD','JPY',now).error);
+ quote.fetchedAt='2026-11-15T11:00:00Z';quote.sourceDate='2026-11-11';assert.ok(lookup(feed,'visa','USD','JPY',now).error);
+ delete quote.sourceDate;assert.ok(lookup(feed,'visa','USD','JPY',now).error);
+});

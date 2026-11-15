@@ -63,7 +63,7 @@ function pairQuote(i) {
     const pair = settings.pairs[i];
     if (pair.source === 'manual') return { value: settings.rates[i], inverse: pair.inverse };
     const result = RateSources.lookup(rateFeed, pair.source, codeAt(i), codeAt(i + 1));
-    return result.quote ? { value: String(result.quote.rate), inverse: false, quote: result.quote } : { error: result.error, value: '' };
+    return result.quote ? { value: String(result.quote.rate), inverse: false, quote: result.quote, warning: result.warning } : { error: result.error, value: '' };
 }
 function calculatedRates() {
     return settings.rates.map((_, i) => {
@@ -303,6 +303,7 @@ function renderPairInfo(i, rate) {
             if (Number.isFinite(rate) && rate > 0) line(`С учётом комиссии: 1 ${nameAt(i)} = ${formatRate(rate)} ${nameAt(i + 1)}`);
         }
     }
+    if (item.warning) line(item.warning);
     if (item.quote) {
         line(`Получено: ${new Date(item.quote.fetchedAt).toLocaleString('ru-RU')}`);
         if (item.quote.publisher) line(`Поставщик данных: ${item.quote.publisher}`);
@@ -427,8 +428,9 @@ async function refreshRates() {
         if (!currencyList) { currencyList = document.createElement('datalist'); currencyList.id = 'visa-currencies'; document.body.append(currencyList); }
         currencyList.replaceChildren(...[...new Set(['USD', ...feed.quotes.filter(q => q.source === 'visa').map(q => q.to)])].sort().map(code => { const option = document.createElement('option'); option.value = code; return option; }));
         const available = feed.quotes.filter(quote => RateSources.lookup(feed, quote.source, quote.from, quote.to).quote).length;
+        const delayed = feed.quotes.some(quote => RateSources.lookup(feed, quote.source, quote.from, quote.to).warning);
         const failed = Object.entries(feed.providers || {}).filter(([,value]) => value.status !== 'ok').map(([key]) => RateSources.sources[key]?.name || key);
-        byId('feed-status').textContent = (available ? `Доступно котировок: ${available}. Сбор по расписанию каждые 2 часа; Unired и ELQR — утренняя публикация.` : 'Свежие котировки недоступны. Используйте ручной ввод.') + (failed.length ? ` Недоступны: ${failed.join(', ')}.` : '');
+        byId('feed-status').textContent = (available ? `Доступно котировок: ${available}. Сбор по расписанию каждые 2 часа; Unired и ELQR — утренняя публикация.` : 'Свежие котировки недоступны. Используйте ручной ввод.') + (failed.length ? ` Недоступны: ${failed.join(', ')}.` : '') + (delayed ? ' Обновление Visa задерживается; используется последний курс в пределах срока действия, дата указана в деталях пары.' : '');
     } catch (error) {
         rateFeed = null;
         byId('feed-status').textContent = 'Не удалось загрузить курсы. Ручной ввод работает без подключения.';

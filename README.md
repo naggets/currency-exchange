@@ -31,9 +31,9 @@ For a fee added to the debit, the affordable converted amount is `budget × base
 
 GitHub Actions collects and deploys rates every two hours, at minute 37 UTC, and on pushes to main. GitHub scheduling may be delayed. Scheduled workflows in public repositories may be disabled after 60 days without repository activity; they can be re-enabled in Actions.
 
-The refresh button downloads the last published JSON, rather than directly querying upstream services. Collection timestamps older than 6 hours are rejected; Curso publications older than 36 hours and Visa mirror dates older than 3 days are rejected. Fetching an old publication never changes its publication time. Failed sources are marked unavailable while successful sources can still publish. If every source fails, deployment stops and the previous site remains until its quotes expire.
+The refresh button downloads the last published JSON, rather than directly querying upstream services. Collection timestamps older than 6 hours are rejected for bank and transfer quotes. Visa quotes allow up to 24 hours since collection, with a visible delay warning after 6 hours; Curso publications older than 36 hours and Visa mirror dates older than 3 days are rejected. Fetching an old publication never changes its publication time. Failed sources are marked unavailable while successful sources can still publish. If every source fails, deployment stops and the previous site remains until its quotes expire.
 
-OCR checks expected image layout, currency headings, publication dates and recognition confidence. A changed layout or ambiguous extraction fails closed. Public aggregation can still contain errors; check the original transfer app before sending money.
+OCR detects actual table row boundaries, including wrapped labels, and checks currency headings, publication dates and recognition confidence. Plain Unired is validated separately from UniversalBank and Ucoin rows. A changed layout or ambiguous extraction fails closed. Public aggregation can still contain errors; check the original transfer app before sending money.
 
 ## Development
 
