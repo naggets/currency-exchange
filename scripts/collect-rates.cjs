@@ -4,6 +4,7 @@ const path=require('node:path');
 const sharp=require('sharp');
 const {createWorker}=require('tesseract.js');
 const {parseBakai}=require('./bakai-source.cjs');
+const {lookup}=require('./rate-sources.js');
 const VISA_URL='https://www.kylc.com/huilv/i-visa/usd/rsd.html';
 const CURSO_URL='https://t.me/s/CursoUz';
 async function read(url,binary=false){
@@ -127,8 +128,30 @@ function cursoQuotes(album,candidates,fetchedAt){
  }
  return {quotes,failed};
 }
+function retainPrevious(feed,previous){
+ if(previous?.schemaVersion!==1)return feed;
+ const key=q=>[q.source,q.from,q.to].join(':');
+ const current=new Set(feed.quotes.map(key)),history=new Map();
+ for(const quote of [...(previous.lastKnownQuotes||[]),...(previous.quotes||[])]){
+  const age=Date.parse(feed.generatedAt)-Date.parse(quote.fetchedAt);
+  if(!['visa','bakai','unired','multi'].includes(quote.source)||quote.available!==true||!Number.isFinite(quote.rate)||quote.rate<=0||!Number.isFinite(age)||age<0||age>7*86400000||current.has(key(quote)))continue;
+  if(!history.has(key(quote))||Date.parse(history.get(key(quote)).fetchedAt)<Date.parse(quote.fetchedAt))history.set(key(quote),quote);
+ }
+ feed.lastKnownQuotes=[];
+ for(const original of history.values()){
+  const quote={...original,retained:true};
+  if(lookup({schemaVersion:1,quotes:[quote]},quote.source,quote.from,quote.to,Date.parse(feed.generatedAt)).quote){
+   feed.quotes.push(quote);
+   const status=feed.providers[quote.source]||{};
+   feed.providers[quote.source]={...status,status:'degraded',message:(status.message||'Обновление не удалось')+' · используется последний успешный курс с исходной датой.'};
+  }else feed.lastKnownQuotes.push(quote);
+ }
+ return feed;
+}
 async function collect(){
  const feed={schemaVersion:1,generatedAt:new Date().toISOString(),providers:{},quotes:[]};
+ let previous;
+ try{previous=JSON.parse(await read('https://naggets.github.io/currency-exchange/data/rates.json'));}catch{try{previous=JSON.parse(await fs.readFile(path.join(__dirname,'../data/rates.json'),'utf8'));}catch{}}
  const outcomes=await Promise.allSettled([
   collectVisa(feed.generatedAt),
   read('https://bakai.kg/ru/').then(html=>parseBakai(html,feed.generatedAt)),
@@ -142,10 +165,11 @@ async function collect(){
    if(i===0){feed.providers.visa.unavailableCurrencies=result.value.failed;feed.providers.visa.errors=result.value.errors;}
   }else for(const source of sources)feed.providers[source]={status:'unavailable',message:result.reason.message};
  }
+ retainPrevious(feed,previous);
  await fs.mkdir(path.join(__dirname,'../data'),{recursive:true});
  await fs.writeFile(path.join(__dirname,'../data/rates.json'),JSON.stringify(feed,null,2)+'\n');
  console.log(JSON.stringify({generatedAt:feed.generatedAt,providers:feed.providers,quoteCount:feed.quotes.length,jpy:feed.quotes.find(q=>q.to==='JPY')}));
  if(feed.quotes.length===0)process.exitCode=1;
 }
 if(require.main===module)fs.mkdir(path.join(__dirname,'../.cache/ocr'),{recursive:true}).then(()=>collect()).catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={parseVisa,latestAlbum,parseBakai,cursoQuotes,tableRows};
+module.exports={parseVisa,latestAlbum,parseBakai,cursoQuotes,tableRows,retainPrevious};

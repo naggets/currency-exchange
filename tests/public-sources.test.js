@@ -74,3 +74,23 @@ test('Visa tolerates delayed collection with warning but keeps quote-date and do
  quote.fetchedAt='2026-11-15T11:00:00Z';quote.sourceDate='2026-11-11';assert.ok(lookup(feed,'visa','USD','JPY',now).error);
  delete quote.sourceDate;assert.ok(lookup(feed,'visa','USD','JPY',now).error);
 });
+
+const {retainPrevious}=require('../scripts/collect-rates.cjs');
+test('Failed updates retain a valid last quote without resetting its timestamps',()=>{
+ const quote={source:'unired',from:'RUB',to:'USD',rate:1/84.9,available:true,fetchedAt:'2026-11-18T09:00:00Z',sourceUpdatedAt:'2026-11-18T05:00:00Z'};
+ const feed={schemaVersion:1,generatedAt:'2026-11-19T06:00:00Z',providers:{unired:{status:'unavailable',message:'OCR failed'}},quotes:[]};
+ retainPrevious(feed,{schemaVersion:1,quotes:[quote]});
+ assert.equal(feed.quotes[0].fetchedAt,quote.fetchedAt);assert.equal(feed.quotes[0].sourceUpdatedAt,quote.sourceUpdatedAt);
+ assert.equal(feed.providers.unired.status,'degraded');
+ assert.match(lookup(feed,'unired','RUB','USD',Date.parse(feed.generatedAt)).warning,/ранее/);
+ const next={schemaVersion:1,generatedAt:'2026-11-20T06:00:00Z',providers:{},quotes:[]};
+ retainPrevious(next,feed);assert.equal(next.quotes.length,0);assert.equal(next.lastKnownQuotes.length,1);
+ const result=lookup(next,'unired','RUB','USD',Date.parse(next.generatedAt));assert.ok(result.error);assert.equal(result.previousQuote.rate,quote.rate);assert.equal(result.quote,undefined);
+});
+test('Fresh quotes replace saved ones and retained history expires',()=>{
+ const quote={source:'visa',from:'USD',to:'JPY',rate:150,available:true,fetchedAt:'2026-11-18T09:00:00Z',sourceDate:'2026-11-18'};
+ const fresh={...quote,rate:151,fetchedAt:'2026-11-19T06:00:00Z'};
+ const feed={schemaVersion:1,generatedAt:fresh.fetchedAt,providers:{visa:{status:'ok'}},quotes:[fresh]};
+ retainPrevious(feed,{schemaVersion:1,quotes:[quote]});assert.deepEqual(feed.quotes,[fresh]);assert.equal(feed.providers.visa.status,'ok');
+ const old={schemaVersion:1,generatedAt:'2026-11-27T06:00:00Z',providers:{},quotes:[]};retainPrevious(old,{schemaVersion:1,quotes:[quote]});assert.equal(old.quotes.length,0);assert.equal(old.lastKnownQuotes.length,0);
+});
