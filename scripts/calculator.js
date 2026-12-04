@@ -291,6 +291,14 @@ function renderPairInfo(i, rate) {
     const title = document.createElement('span'); title.textContent = `${nameAt(i)} → ${nameAt(i + 1)}`;
     const description = document.createElement('span'); description.className = 'pair-summary-description';
     description.textContent = Number.isFinite(rate) && rate > 0 ? `1 ${nameAt(i)} = ${formatRate(rate)} ${nameAt(i + 1)} · ${pair.source === 'manual' ? 'Вручную' : RateSources.sources[pair.source].name.split(' · ')[0]}${parseNumber(pair.fee) > 0 && pair.feeMode !== 'embedded' ? ` · комиссия ${pair.fee}%` : ''}` + (item.warning ? ' · сохранённый курс' : '') : item.error || 'Укажите курс';
+    const previous = item.previousQuote;
+    if (previous && Number.isFinite(previous.rate) && previous.rate > 0) {
+        const date = previous.sourceUpdatedAt || previous.sourceDate || previous.fetchedAt;
+        const quote = pair.source === 'unired'
+            ? `1 ${nameAt(i + 1)} = ${formatRate(1 / previous.rate)} ${nameAt(i)}`
+            : `1 ${nameAt(i)} = ${formatRate(previous.rate)} ${nameAt(i + 1)}`;
+        description.textContent = `Последний известный: ${quote} · от ${new Date(date).toLocaleDateString('ru-RU')} · устарел, в расчёте не используется. ${item.error || ''}`;
+    }
     summary.append(title, description);
     output.replaceChildren();
     if (pair.source !== 'manual') byId(`rate-${i}`).value = item.quote ? formatRate(item.quote.rate) : '';
