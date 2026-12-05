@@ -2,6 +2,24 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {parseVisa,latestAlbum,cursoQuotes}=require('../scripts/collect-rates.cjs');
 const {lookup}=require('../scripts/rate-sources');
+const {parsePostanska}=require('../scripts/postanska-source.cjs');
+
+test('Poštanska uses the non-cash buy column for both RSD pairs and rejects stale lists',()=>{
+ const now='2026-12-05T10:00:00Z';
+ const rows=[
+  {Oznaka_valute:'USD',Vreme:'04.12.2026.',Klkup_kurs:105.5479,Srednji_kurs:108.8123,Prodajni_kurs:112.0767},
+  {Oznaka_valute:'EUR',Vreme:'04.12.2026.',Klkup_kurs:115.2949,Minimalni_prodajni_kurs:117.1773}
+ ];
+ const payload={Kursna_lista:{Valuta:rows}};
+ const feed={schemaVersion:1,quotes:parsePostanska(payload,now)};
+ assert.equal(lookup(feed,'postanska','EUR','RSD',Date.parse(now)).quote.rate,115.2949);
+ assert.equal(lookup(feed,'postanska','USD','RSD',Date.parse(now)).quote.rate,105.5479);
+ assert.ok(lookup(feed,'postanska','RSD','EUR',Date.parse(now)).error);
+ const old='2026-12-10T10:00:00Z';
+ assert.ok(lookup({schemaVersion:1,quotes:parsePostanska(payload,old)},'postanska','EUR','RSD',Date.parse(old)).error);
+ rows[1].Vreme='03.12.2026.';
+ assert.throws(()=>parsePostanska(payload,now),/даты котировок/);
+});
 const visa='<title>VISA美元卡的塞尔维亚第纳尔汇率</title><a>USD - 美元卡</a><a>RSD - 塞尔维亚第纳尔</a><b class="card-brand-current-rate">0.00958957</b><span class="card-brand-rate-date">(10月04日)</span>';
 test('Visa mirror validates the pair, date and original spending direction',()=>{
  const q=parseVisa(visa,'2026-10-04T10:00:00Z');

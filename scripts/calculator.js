@@ -49,6 +49,11 @@ function loadSettings() {
     return defaults;
 }
 const settings = loadSettings();
+const routePreset = byId('route-preset');
+routePreset.value = ['elqr', 'unired', 'unired-postanska'].includes(settings.routePreset) ? settings.routePreset : 'custom';
+function clearRoutePreset() {
+    routePreset.value = settings.routePreset = 'custom';
+}
 function normalizePairs() {
     settings.pairs = settings.rates.map((_, i) => {
         const pair = settings.pairs?.[i] || {};
@@ -119,6 +124,7 @@ function suggestedPair(from, to) {
     if (from === 'RUB' && to === 'KGS') return { source: 'multi' };
     if (from === 'RUB' && to === 'USD') return { source: 'unired' };
     if ((from === 'KGS' && to === 'USD') || (from === 'USD' && to === 'KGS')) return { source: 'bakai' };
+    if (from === 'EUR' && to === 'RSD') return { source: 'postanska' };
     if (from === 'USD' && (rateFeed?.quotes || []).some(q => q.source === 'visa' && q.to === to)) return { source: 'visa', fee: '1.5' };
     return { source: 'manual' };
 }
@@ -138,7 +144,7 @@ function changeChain(nextNames, indexMap) {
     settings.atmCurrency = Math.max(0, indexMap.indexOf(settings.atmCurrency));
     settings.atmCardCurrency = Math.max(0, indexMap.indexOf(settings.atmCardCurrency));
     settings.names = nextNames; settings.rates = nextRates; settings.pairs = nextPairs;
-    byId('route-preset').value = 'custom';
+    clearRoutePreset();
     renderChain(); saveSettings();
 }
 function moveCurrency(index, offset) {
@@ -211,6 +217,7 @@ function renderChain() {
         addField(row, 'Источник курса', source);
         source.addEventListener('change', () => {
             pair.source = source.value;
+            clearRoutePreset();
             if (pair.source === 'manual') byId(`rate-${index}`).value = settings.rates[index];
             saveSettings(); updateLabels();
         });
@@ -261,7 +268,7 @@ function updateLabels() {
     recalculate();
 }
 function recalculate() {
-    const sourceNames = { manual: 'вручную', multi: 'ELQR', bakai: 'Бакай', visa: 'Visa', unired: 'Unired' };
+    const sourceNames = { manual: 'вручную', multi: 'ELQR', bakai: 'Бакай', visa: 'Visa', unired: 'Unired', postanska: 'Poštanska' };
     const providers = [...new Set(settings.pairs.map(pair => sourceNames[pair.source]))];
     byId('route-summary').textContent = settings.names.map((_, i) => nameAt(i)).join(' → ') + ' · ' + providers.join(' · ');
     window.SelectMenus?.sync();
@@ -379,7 +386,7 @@ byId('add-currency').addEventListener('click', () => {
     if (settings.names.length >= 10) return;
     settings.names.push('EUR');
     settings.rates.push('');
-    byId('route-preset').value = 'custom';
+    clearRoutePreset();
     renderChain(); saveSettings();
 });
 byId('remove-currency').addEventListener('click', () => {
@@ -387,20 +394,23 @@ byId('remove-currency').addEventListener('click', () => {
     settings.names.pop(); settings.rates.pop();
     settings.atmCurrency = Math.min(settings.atmCurrency, settings.names.length - 1);
     settings.atmCardCurrency = Math.min(settings.atmCardCurrency, settings.names.length - 1);
-    settings.pairs.pop(); byId('route-preset').value = 'custom';
+    settings.pairs.pop(); clearRoutePreset();
     if (sourceIndex >= settings.names.length) { sourceIndex = 0; sourceValue = ''; }
     renderChain(); saveSettings();
 });
-byId('route-preset').addEventListener('change', () => {
-    const route = byId('route-preset').value;
-    if (route === 'custom') return;
+routePreset.addEventListener('change', () => {
+    const route = routePreset.value;
+    settings.routePreset = route;
+    if (route === 'custom') { saveSettings(); return; }
     const usd = settings.names.findIndex(n => n.trim().toUpperCase() === 'USD');
     const isLocal = name => name && !['RUB', 'KGS', 'USD'].includes(name.trim().toUpperCase());
     const selectedCash = settings.names[settings.atmCurrency];
     const local = isLocal(selectedCash) ? selectedCash : isLocal(settings.names[usd + 1]) ? settings.names[usd + 1] : settings.names.find(isLocal) || 'RSD';
-    settings.names = route === 'elqr' ? ['RUB', 'KGS', 'USD', local] : ['RUB', 'USD', local];
+    settings.names = route === 'elqr' ? ['RUB', 'KGS', 'USD', local] : ['RUB', 'USD', route === 'unired-postanska' ? 'RSD' : local];
     settings.rates = settings.names.slice(1).map(() => '');
-    settings.pairs = route === 'elqr' ? [{source:'multi'}, {source:'bakai'}, {source:'visa',fee:'1.5'}] : [{source:'unired'}, {source:'visa',fee:'1.5'}];
+    const visa = {source: 'visa', fee: '1.5'};
+    if (route === 'elqr') settings.pairs = [{source: 'multi'}, {source: 'bakai'}, visa];
+    else settings.pairs = [{source: 'unired'}, route === 'unired-postanska' ? {source: 'postanska'} : visa];
     settings.atmCurrency = settings.names.length - 1; settings.atmCardCurrency = settings.names.length - 2;
     sourceIndex = 0; sourceValue = ''; renderChain(); saveSettings();
 });

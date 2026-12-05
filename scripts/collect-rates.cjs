@@ -4,6 +4,7 @@ const path=require('node:path');
 const sharp=require('sharp');
 const {createWorker}=require('tesseract.js');
 const {parseBakai}=require('./bakai-source.cjs');
+const {POSTANSKA_FEED,parsePostanska}=require('./postanska-source.cjs');
 const {lookup}=require('./rate-sources.js');
 const VISA_URL='https://www.kylc.com/huilv/i-visa/usd/rsd.html';
 const CURSO_URL='https://t.me/s/CursoUz';
@@ -134,7 +135,7 @@ function retainPrevious(feed,previous){
  const current=new Set(feed.quotes.map(key)),history=new Map();
  for(const quote of [...(previous.lastKnownQuotes||[]),...(previous.quotes||[])]){
   const age=Date.parse(feed.generatedAt)-Date.parse(quote.fetchedAt);
-  if(!['visa','bakai','unired','multi'].includes(quote.source)||quote.available!==true||!Number.isFinite(quote.rate)||quote.rate<=0||!Number.isFinite(age)||age<0||age>7*86400000||current.has(key(quote)))continue;
+  if(!['visa','bakai','unired','multi','postanska'].includes(quote.source)||quote.available!==true||!Number.isFinite(quote.rate)||quote.rate<=0||!Number.isFinite(age)||age<0||age>7*86400000||current.has(key(quote)))continue;
   if(!history.has(key(quote))||Date.parse(history.get(key(quote)).fetchedAt)<Date.parse(quote.fetchedAt))history.set(key(quote),quote);
  }
  feed.lastKnownQuotes=[];
@@ -155,10 +156,22 @@ async function collect(){
  const outcomes=await Promise.allSettled([
   collectVisa(feed.generatedAt),
   read('https://bakai.kg/ru/').then(html=>parseBakai(html,feed.generatedAt)),
-  read(CURSO_URL).then(html=>collectCurso(html,feed.generatedAt))
+  read(CURSO_URL).then(html=>collectCurso(html,feed.generatedAt)),
+  read(POSTANSKA_FEED).then(JSON.parse).then(data=>{
+   const quotes=parsePostanska(data,feed.generatedAt);
+   if(quotes.some(q=>!lookup({schemaVersion:1,quotes},q.source,q.from,q.to,Date.parse(feed.generatedAt)).quote)){
+    throw Error('Poštanska: опубликованный курсовой список устарел или содержит неверную дату.');
+   }
+   return quotes;
+  })
  ]);
  for(let i=0;i<outcomes.length;i++){
-  const sources=[['visa'],['bakai'],['unired','multi']][i];const result=outcomes[i];
+  const sources=[['visa'],['bakai'],['unired','multi'],['postanska']][i];const result=outcomes[i];
+  if(i===3&&result.status==='fulfilled'){
+   feed.quotes.push(...result.value);
+   feed.providers.postanska={status:'ok',message:'Poštanska: официальный безналичный курс покупки'};
+   continue;
+  }
   if(result.status==='fulfilled'){
    feed.quotes.push(...(i===1?result.value:result.value.quotes));
    for(const source of sources)feed.providers[source]=i===2&&result.value.failed[source]?{status:'unavailable',message:result.value.failed[source]}:{status:'ok',message:source==='visa'?`Visa через Kylc: ${result.value.quotes.length} валют (8 знаков)`:source==='bakai'?'Официальный Бакай':'Публичная утренняя таблица Curso'};

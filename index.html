@@ -18,8 +18,8 @@ try { const saved = localStorage.getItem('currencyCalculator.theme'); document.d
 <section class="rates-section" aria-labelledby="settings-title">
 <div class="rates-header"><div class="route-heading"><h2 id="settings-title">Маршрут</h2><p id="route-summary" class="route-summary" hidden></p></div><button class="toggle-rates" id="toggle-rates" aria-expanded="true" aria-controls="rates-content">Свернуть настройки</button></div>
 <div id="rates-content">
-<div class="route-toolbar"><div><label for="route-preset">Способ перевода</label><select id="route-preset" class="rate-input"><option value="custom">Моя цепочка</option><option value="elqr">Через ELQR и Бакай</option><option value="unired">Через Unired</option></select></div><button id="refresh-rates" class="secondary-button">Обновить курсы</button></div>
-<p id="preset-help" class="subtitle">Готовый маршрут заменяет цепочку. После USD выберите валюту страны: RSD, JPY или другую.</p>
+<div class="route-toolbar"><div><label for="route-preset">Способ перевода</label><select id="route-preset" class="rate-input"><option value="custom">Моя цепочка</option><option value="elqr">Через ELQR и Бакай</option><option value="unired">Unired Бакай</option><option value="unired-postanska">Unired Поштанска</option></select></div><button id="refresh-rates" class="secondary-button">Обновить курсы</button></div>
+<p id="preset-help" class="subtitle">Готовый маршрут заменяет цепочку. Для Poštanska по умолчанию выбран динаровый счёт. Курс покупки Poštanska доступен для USD → RSD и EUR → RSD.</p>
 <div id="currency-settings" class="chain-nodes"></div>
 <div class="settings-actions"><button id="add-currency" class="secondary-button">+ Валюта</button><button id="remove-currency" class="secondary-button">Убрать последнюю</button></div>
 <p class="subtitle">Стрелки переставляют валюты. Курсы новых пар подбираются автоматически, если источник доступен.</p>
