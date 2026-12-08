@@ -19,7 +19,7 @@ try { const saved = localStorage.getItem('currencyCalculator.theme'); document.d
 <div class="rates-header"><div class="route-heading"><h2 id="settings-title">Маршрут</h2><p id="route-summary" class="route-summary" hidden></p></div><button class="toggle-rates" id="toggle-rates" aria-expanded="true" aria-controls="rates-content">Свернуть настройки</button></div>
 <div id="rates-content">
 <div class="route-toolbar"><div><label for="route-preset">Способ перевода</label><select id="route-preset" class="rate-input"><option value="custom">Моя цепочка</option><option value="elqr">Через ELQR и Бакай</option><option value="unired">Unired Бакай</option><option value="unired-postanska">Unired Поштанска</option></select></div><button id="refresh-rates" class="secondary-button">Обновить курсы</button></div>
-<p id="preset-help" class="subtitle">Готовый маршрут заменяет цепочку. Для Poštanska по умолчанию выбран динаровый счёт. Курс покупки Poštanska доступен для USD → RSD и EUR → RSD.</p>
+<p id="preset-help" class="subtitle">Готовый маршрут заменяет цепочку. Unired Поштанска показывает зачисление в динарах и евро.</p>
 <div id="currency-settings" class="chain-nodes"></div>
 <div class="settings-actions"><button id="add-currency" class="secondary-button">+ Валюта</button><button id="remove-currency" class="secondary-button">Убрать последнюю</button></div>
 <p class="subtitle">Стрелки переставляют валюты. Курсы новых пар подбираются автоматически, если источник доступен.</p>
@@ -29,7 +29,7 @@ try { const saved = localStorage.getItem('currencyCalculator.theme'); document.d
 </div>
 <div class="save-indicator" id="save-indicator" role="status" aria-live="polite"></div>
 </section>
-<section class="amounts-section" aria-labelledby="amounts-title"><h2 id="amounts-title">Суммы по цепочке</h2><p class="subtitle">Введите сумму в любой валюте — остальные пересчитаются.</p><p id="calculation-error" class="error-message" role="status" aria-live="polite"></p><div id="currency-amounts"></div></section>
+<section class="amounts-section" aria-labelledby="amounts-title"><h2 id="amounts-title">Суммы по цепочке</h2><p class="subtitle">Введите сумму в любой валюте — остальные пересчитаются.</p><p id="postanska-estimate" class="subtitle" hidden>RSD и EUR — оценки зачисления на две разные карты. Для EUR динаровый эквивалент делится на курс покупки евро Poštanska.</p><p id="calculation-error" class="error-message" role="status" aria-live="polite"></p><div id="currency-amounts"></div></section>
 <section class="rates-section atm-section" aria-labelledby="atm-title">
 <h2 id="atm-title">Снятие наличных</h2><p class="subtitle">Наличные — в местной валюте, списание и комиссия — в валюте карты.</p>
 <label class="checkbox-label"><input id="atm-enabled" type="checkbox"> Рассчитать снятие</label>

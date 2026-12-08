@@ -23,7 +23,14 @@ function parsePostanska(data, fetchedAt) {
     if (quotes[0].sourceDate !== quotes[1].sourceDate) {
         throw new Error('Poštanska: даты котировок EUR и USD не совпадают.');
     }
-    return quotes;
+    const euroBuy = quotes[0];
+    return [...quotes, {
+        ...euroBuy,
+        from: 'RSD',
+        to: 'EUR',
+        rate: 1 / euroBuy.rate,
+        note: 'Оценка зачисления на карту EUR: динаровый эквивалент делится на курс покупки 1 EUR из того же списка Poštanska.'
+    }];
 }
 
 module.exports = { POSTANSKA_FEED, parsePostanska };

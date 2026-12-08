@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const {parseVisa,latestAlbum,cursoQuotes}=require('../scripts/collect-rates.cjs');
 const {lookup}=require('../scripts/rate-sources');
 const {parsePostanska}=require('../scripts/postanska-source.cjs');
+const {convert}=require('../scripts/conversion');
 
 test('Poštanska uses the non-cash buy column for both RSD pairs and rejects stale lists',()=>{
  const now='2026-12-05T10:00:00Z';
@@ -14,7 +15,12 @@ test('Poštanska uses the non-cash buy column for both RSD pairs and rejects sta
  const feed={schemaVersion:1,quotes:parsePostanska(payload,now)};
  assert.equal(lookup(feed,'postanska','EUR','RSD',Date.parse(now)).quote.rate,115.2949);
  assert.equal(lookup(feed,'postanska','USD','RSD',Date.parse(now)).quote.rate,105.5479);
- assert.ok(lookup(feed,'postanska','RSD','EUR',Date.parse(now)).error);
+ const toEuro=lookup(feed,'postanska','RSD','EUR',Date.parse(now)).quote;
+ assert.equal(toEuro.rate,1/115.2949);
+ assert.equal(toEuro.sourceDate,'2026-12-04');
+ const amounts=convert(1275,0,[1/85,105.5479,toEuro.rate]);
+ assert.equal(amounts[2].toFixed(2),'1583.22');
+ assert.equal(amounts[3].toFixed(2),'13.73');
  const old='2026-12-10T10:00:00Z';
  assert.ok(lookup({schemaVersion:1,quotes:parsePostanska(payload,old)},'postanska','EUR','RSD',Date.parse(old)).error);
  rows[1].Vreme='03.12.2026.';

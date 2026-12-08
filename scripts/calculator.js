@@ -49,8 +49,15 @@ function loadSettings() {
     return defaults;
 }
 const settings = loadSettings();
+const postanskaRoute = 'unired-postanska';
+if (settings.routePreset === postanskaRoute && settings.names.join('/') === 'RUB/USD/RSD'
+    && settings.pairs.map(pair => pair?.source).join('/') === 'unired/postanska') {
+    settings.names.push('EUR');
+    settings.rates.push('');
+    settings.pairs.push({source: 'postanska'});
+}
 const routePreset = byId('route-preset');
-routePreset.value = ['elqr', 'unired', 'unired-postanska'].includes(settings.routePreset) ? settings.routePreset : 'custom';
+routePreset.value = ['elqr', 'unired', postanskaRoute].includes(settings.routePreset) ? settings.routePreset : 'custom';
 function clearRoutePreset() {
     routePreset.value = settings.routePreset = 'custom';
 }
@@ -268,6 +275,7 @@ function updateLabels() {
     recalculate();
 }
 function recalculate() {
+    byId('postanska-estimate').hidden = routePreset.value !== postanskaRoute;
     const sourceNames = { manual: 'вручную', multi: 'ELQR', bakai: 'Бакай', visa: 'Visa', unired: 'Unired', postanska: 'Poštanska' };
     const providers = [...new Set(settings.pairs.map(pair => sourceNames[pair.source]))];
     byId('route-summary').textContent = settings.names.map((_, i) => nameAt(i)).join(' → ') + ' · ' + providers.join(' · ');
@@ -401,17 +409,20 @@ byId('remove-currency').addEventListener('click', () => {
 routePreset.addEventListener('change', () => {
     const route = routePreset.value;
     settings.routePreset = route;
-    if (route === 'custom') { saveSettings(); return; }
+    if (route === 'custom') { saveSettings(); recalculate(); return; }
     const usd = settings.names.findIndex(n => n.trim().toUpperCase() === 'USD');
     const isLocal = name => name && !['RUB', 'KGS', 'USD'].includes(name.trim().toUpperCase());
     const selectedCash = settings.names[settings.atmCurrency];
     const local = isLocal(selectedCash) ? selectedCash : isLocal(settings.names[usd + 1]) ? settings.names[usd + 1] : settings.names.find(isLocal) || 'RSD';
-    settings.names = route === 'elqr' ? ['RUB', 'KGS', 'USD', local] : ['RUB', 'USD', route === 'unired-postanska' ? 'RSD' : local];
+    if (route === postanskaRoute) settings.names = ['RUB', 'USD', 'RSD', 'EUR'];
+    else settings.names = route === 'elqr' ? ['RUB', 'KGS', 'USD', local] : ['RUB', 'USD', local];
     settings.rates = settings.names.slice(1).map(() => '');
     const visa = {source: 'visa', fee: '1.5'};
     if (route === 'elqr') settings.pairs = [{source: 'multi'}, {source: 'bakai'}, visa];
-    else settings.pairs = [{source: 'unired'}, route === 'unired-postanska' ? {source: 'postanska'} : visa];
-    settings.atmCurrency = settings.names.length - 1; settings.atmCardCurrency = settings.names.length - 2;
+    else if (route === postanskaRoute) settings.pairs = [{source: 'unired'}, {source: 'postanska'}, {source: 'postanska'}];
+    else settings.pairs = [{source: 'unired'}, visa];
+    settings.atmCurrency = route === postanskaRoute ? 2 : settings.names.length - 1;
+    settings.atmCardCurrency = route === postanskaRoute ? 1 : settings.names.length - 2;
     sourceIndex = 0; sourceValue = ''; renderChain(); saveSettings();
 });
 byId('atm-enabled').checked = settings.atmEnabled;
